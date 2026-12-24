@@ -132,20 +132,6 @@ def _module_constant(path: Path, name: str) -> object:
     raise AssertionError(f"{name} is not assigned at module level in {path.name}")
 
 
-def _call_keyword(path: Path, function: str, keyword: str) -> object:
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Name)
-            and node.func.id == function
-        ):
-            for kw in node.keywords:
-                if kw.arg == keyword:
-                    return ast.literal_eval(kw.value)
-    raise AssertionError(f"no {function}({keyword}=...) literal in {path.name}")
-
-
 @pytest.mark.parametrize("path", [SCHEMA_PATH, MANIFEST_PATH, ENVIRONMENT_PATH])
 def test_template_file_parses_as_a_json_object(path: Path) -> None:
     assert isinstance(_load(path), dict)
@@ -256,7 +242,7 @@ def test_environment_record_carries_capture_defaults_and_empty_run_fields() -> N
 
 def test_environment_defaults_match_the_capture_and_training_scripts() -> None:
     environment = _load(ENVIRONMENT_PATH)
-    region = _call_keyword(ROOT / "src" / "collect_data.py", "grab_screen", "region")
+    region = _module_constant(ROOT / "src" / "collect_data.py", "CAPTURE_REGION")
     train = ROOT / "src" / "train_model.py"
     width = _module_constant(train, "WIDTH")
     height = _module_constant(train, "HEIGHT")

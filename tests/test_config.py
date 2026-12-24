@@ -1,10 +1,11 @@
 """Headless checks for configurable dataset paths and the cleaned pipeline scripts.
 
 Intents: issue #62 (dataset and model locations come from ``GTA5_*`` settings,
-defaults keep the old relative paths, bad values fail loudly, and every batch is
-written under the data directory) and issues #3, #8, #9 and #10 (the collect,
-train, balance and weighting scripts import without Windows-only modules,
-without running, and keep their behaviour).
+defaults keep the old relative paths, bad values fail loudly, every batch is
+written under the data directory, and the train and drive scripts read one
+model name) and issues #3, #8, #9 and #10 (the collect, train, balance and
+weighting scripts import without Windows-only modules, without running, and
+keep their behaviour).
 """
 
 from __future__ import annotations
@@ -91,9 +92,9 @@ def test_windows_data_dir_is_kept_verbatim_and_holds_the_balanced_file() -> None
     assert config.balanced_file == Path(r"J:\phase10-random-padded") / (
         "training_data.npy"
     )
-    assert batch_file_path(7, config.data_dir) == Path(
-        r"J:\phase10-random-padded"
-    ) / ("training_data-7.npy")
+    assert batch_file_path(7, config.data_dir) == Path(r"J:\phase10-random-padded") / (
+        "training_data-7.npy"
+    )
 
 
 def test_windows_balanced_file_overrides_the_data_dir_default() -> None:
@@ -165,9 +166,9 @@ def test_invalid_load_model_names_the_setting() -> None:
 
 def test_batch_file_path_uses_the_numbered_batch_name(tmp_path: Path) -> None:
     assert batch_file_path(1, tmp_path) == tmp_path / "training_data-1.npy"
-    assert batch_file_path(
-        5, env={"GTA5_DATA_DIR": "/mnt/gta5/phase7"}
-    ) == Path("/mnt/gta5/phase7/training_data-5.npy")
+    assert batch_file_path(5, env={"GTA5_DATA_DIR": "/mnt/gta5/phase7"}) == Path(
+        "/mnt/gta5/phase7/training_data-5.npy"
+    )
 
 
 def test_batch_file_path_rejects_indices_below_one(tmp_path: Path) -> None:
@@ -230,10 +231,49 @@ def test_train_model_requires_prev_model_when_loading(
         _script("src.train_model").main()
 
 
+class _ModelLoaded(Exception):
+    """Stops the drive loop once it has loaded a model, before its countdown."""
+
+
+def test_drive_loop_stops_before_windows_capture_when_model_name_is_unset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    drive = _script("src.test_model")
+    monkeypatch.delenv("GTA5_MODEL_NAME", raising=False)
+
+    def load_windows_runtime() -> None:
+        raise AssertionError("Windows capture loaded before the model name check")
+
+    monkeypatch.setattr(drive, "_load_runtime", load_windows_runtime)
+
+    with pytest.raises(ValueError, match="GTA5_MODEL_NAME"):
+        drive.main()
+
+
+def test_drive_loop_loads_the_model_named_by_the_setting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    drive = _script("src.test_model")
+    monkeypatch.setenv("GTA5_MODEL_NAME", "  pygta5-inception-v3 ")
+    loaded: list[str] = []
+
+    class Model:
+        def load(self, name: str) -> None:
+            loaded.append(name)
+            raise _ModelLoaded
+
+    def load_runtime_with_model() -> None:
+        monkeypatch.setattr(drive, "googlenet", lambda *_, **__: Model(), raising=False)
+
+    monkeypatch.setattr(drive, "_load_runtime", load_runtime_with_model)
+
+    with pytest.raises(_ModelLoaded):
+        drive.main()
+    assert loaded == ["pygta5-inception-v3"]
+
+
 def _frames(count: int) -> list[Any]:
-    return [
-        np.full((27, 48, 3), index % 256, dtype=np.uint8) for index in range(count)
-    ]
+    return [np.full((27, 48, 3), index % 256, dtype=np.uint8) for index in range(count)]
 
 
 def test_full_batches_are_saved_under_the_data_dir(tmp_path: Path) -> None:

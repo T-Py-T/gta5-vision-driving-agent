@@ -10,11 +10,13 @@ import cv2
 import numpy as np
 
 try:
+    from src.config import load_config, require_model_name
     from src.motion import motion_detection
 except ModuleNotFoundError as error:
     # Running as `python src/test_model.py` puts src/ itself on sys.path.
     if error.name != "src":
         raise
+    from config import load_config, require_model_name
     from motion import motion_detection
 
 GAME_WIDTH = 1920
@@ -26,8 +28,6 @@ MOTION_REQ = 800
 WIDTH = 480
 HEIGHT = 270
 LR = 1e-3
-
-MODEL_NAME = ""
 
 # Per-class bias applied to the model's nine-class prediction, in
 # src.policy.ACTION_LABELS order; it favours forward driving over reversing.
@@ -168,10 +168,15 @@ def no_keys():
 
 
 def main():
+    # Checked before the Windows capture and key modules load, so a missing
+    # setting fails on any platform instead of after the screen grab starts.
+    model_name = require_model_name(
+        load_config().model_name, setting_name="GTA5_MODEL_NAME"
+    )
     _load_runtime()
 
     model = googlenet(WIDTH, HEIGHT, 3, LR, output=9)
-    model.load(MODEL_NAME)
+    model.load(model_name)
     print("We have loaded a previous model!!!!")
 
     motion_log = deque(maxlen=LOG_LEN)

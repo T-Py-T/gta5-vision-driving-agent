@@ -5,8 +5,10 @@ textured road-like frame stands in for a game capture so the tests need no
 Windows screen grab, TensorFlow or win32 modules.
 """
 
+import subprocess
 import sys
 from collections import deque
+from pathlib import Path
 
 import numpy as np
 import numpy.typing as npt
@@ -21,6 +23,8 @@ from src.test_model import (
 Frame = npt.NDArray[np.uint8]
 
 FRAME_SHAPE = (270, 480, 3)
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def _road_frame() -> Frame:
@@ -149,7 +153,21 @@ def test_weighted_action_bias_overrides_raw_prediction() -> None:
 
 def test_importing_drive_loop_loads_no_windows_or_model_modules() -> None:
     # Importing src.test_model used to build and load the TFLearn model and pull
-    # in win32 screen capture and key input at import time.
-    for name in ("grabscreen", "directkeys", "getkeys", "models"):
-        assert f"src.{name}" not in sys.modules
-        assert name not in sys.modules
+    # in win32 screen capture and key input at import time. A fresh interpreter
+    # keeps other test files' imports of these helpers out of the check.
+    names = ("grabscreen", "directkeys", "getkeys", "models")
+    watched = sorted({*names, *(f"src.{name}" for name in names)})
+    probe = (
+        "import sys, src.test_model; "
+        f"print(sorted(set({watched!r}) & set(sys.modules)))"
+    )
+
+    result = subprocess.run(
+        [sys.executable, "-c", probe],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert result.stdout.strip() == "[]"
