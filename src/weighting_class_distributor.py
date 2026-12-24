@@ -1,13 +1,26 @@
 '''
 After noticing such a substantial improvment 2.6% after my own manual changes,
 validating my expectations, i've decided to automate this process.
+
+Each round scores the Keras model on the pickled validation chunks with the
+current class weights, logs the result, then lowers the weight of the class the
+model predicted most often. Set ``GTA5_KERAS_MODEL_PATH`` to score another model.
 '''
-import keras
+
+from __future__ import annotations
+
 import os
 import pickle
+from collections.abc import Iterator, Mapping
+from typing import Any
+
 import numpy as np
 
 validation_dir = "prepared_validation_data"
+
+DEFAULT_MODEL_PATH = (
+    "trained_models/1536269759_xception-v1_p-01.0456_ta-0.73_va-0.38.model"
+)
 
 USE_WEIGHTS = True
 
@@ -15,8 +28,6 @@ USE_WEIGHTS = True
 DECAY = 0.9
 #          w0     s1     a2    d3    wa4     wd5   sa6     sd7     nk8
 WEIGHTS = [1.0,  1.0,   1.0,  1.0,   1.0,    1.0,  1.0,    1.0,    1.0]
-
-#WEIGHTS =[0.030903154382632643, 1000.0, 0.020275559590445278, 0.013302794647291147, 0.0225283995449392, 0.025031555049932444, 1000.0, 1000.0, 0.016423203268260675]
 
 
 mapping_dict = {0: "W",
@@ -43,62 +54,89 @@ close_dict = {
               }
 
 
-model = keras.models.load_model(f"trained_models/1536269759_xception-v1_p-01.0456_ta-0.73_va-0.38.model")
+def model_path(env: Mapping[str, str] | None = None) -> str:
+    source = os.environ if env is None else env
+    return source.get("GTA5_KERAS_MODEL_PATH", "").strip() or DEFAULT_MODEL_PATH
 
 
-while True:
+def iter_chunks(directory: str) -> Iterator[Any]:
+    """Yield each pickled validation chunk, one file in memory at a time."""
 
-    dist_dict = {0: 0,
-                 1: 0,
-                 2: 0,
-                 3: 0,
-                 4: 0,
-                 5: 0,
-                 6: 0,
-                 7: 0,
-                 8: 0}
+    for name in os.listdir(directory):
+        if ".pickle" in name:
+            with open(os.path.join(directory, name), "rb") as handle:
+                yield pickle.load(handle)
 
+
+def score_prediction(predicted: int, expected: int) -> tuple[int, float]:
+    """Return (correct, closeness credit) for one predicted class."""
+
+    if predicted == expected:
+        return 1, 1.0
+    return 0, close_dict[expected].get(predicted, 0.0)
+
+
+def evaluate(model: Any, weights: list[float]) -> tuple[dict[int, int], float, float]:
+    """Return the predicted-class counts, accuracy and closeness-weighted accuracy."""
+
+    dist_dict = dict.fromkeys(range(len(weights)), 0)
     total = 0
     correct = 0
-    closeness = 0
-    # step 1
-    for f in os.listdir(validation_dir):
-        if ".pickle" in f:
-            chunk = pickle.load(open(os.path.join(validation_dir, f), "rb"))
+    closeness = 0.0
+    for chunk in iter_chunks(validation_dir):
+        for data in chunk:
+            total += 1
+            X = data[1] / 255.0
+            y = data[0]
 
-            for data in chunk:
-                total += 1
-                X = data[1]
-                X = X/255.0
-                y = data[0]
+            batch = X.reshape(-1, X.shape[0], X.shape[1], X.shape[2])
+            prediction = model.predict([batch])[0]
+            if USE_WEIGHTS:
+                prediction = np.array(prediction) * np.array(weights)
 
-                prediction = model.predict([X.reshape(-1, X.shape[0], X.shape[1], X.shape[2])])[0]
-                if USE_WEIGHTS:
-                    prediction = np.array(prediction) * np.array(WEIGHTS)
+            predicted = int(np.argmax(prediction))
+            dist_dict[predicted] += 1
+            hit, credit = score_prediction(predicted, int(np.argmax(y)))
+            correct += hit
+            closeness += credit
+    return dist_dict, round(correct / total, 3), round(closeness / total, 3)
 
-                dist_dict[np.argmax(prediction)] += 1
 
-                if np.argmax(prediction) == np.argmax(y):
-                    correct += 1
-                    closeness += 1
-                else:
-                    if np.argmax(prediction) in close_dict[np.argmax(y)]:
-                        closeness += close_dict[np.argmax(y)][np.argmax(prediction)]
+def log_round(
+    weights: list[float], dist_dict: dict[int, int], accuracy: float, closeness: float
+) -> None:
+    summary = (
+        f"Real mobile2-32-batch-0001.hdf5 accuracy: {accuracy}. "
+        f"Accuracy considering 'closeness': {closeness}"
+    )
     print(30*"_")
-    print("Weights:", WEIGHTS)
-    print(f"Real mobile2-32-batch-0001.hdf5 accuracy: {round(correct/total, 3)}. Accuracy considering 'closeness': {round(closeness/total, 3)}")
+    print("Weights:", weights)
+    print(summary)
     print(dist_dict)
-    largest_key = max(dist_dict, key=dist_dict.get)
-
     print()
 
     with open('log.txt', "a") as f:
-        f.write("Weights: "+str(WEIGHTS))
+        f.write("Weights: "+str(weights))
         f.write('\n')
-        f.write(f"Real mobile2-32-batch-0001.hdf5 accuracy: {round(correct/total, 3)}. Accuracy considering 'closeness': {round(closeness/total, 3)}\n")
+        f.write(summary + "\n")
         f.write("Distribution: "+str(dist_dict))
         f.write("\n")
         f.write("\n")
         f.write("\n")
 
-    WEIGHTS[largest_key] *= DECAY
+
+def main() -> None:
+    # Imported here so the module loads on machines without keras.
+    import keras
+
+    model = keras.models.load_model(model_path())
+    weights = list(WEIGHTS)
+    while True:
+        dist_dict, accuracy, closeness = evaluate(model, weights)
+        log_round(weights, dist_dict, accuracy, closeness)
+        largest_key = max(dist_dict, key=lambda key: dist_dict[key])
+        weights[largest_key] *= DECAY
+
+
+if __name__ == "__main__":
+    main()
