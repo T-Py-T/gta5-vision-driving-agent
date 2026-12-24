@@ -10,10 +10,11 @@ private, authorized Windows setup that this repository does not supply.
 
 ## Two kinds of surface
 
-- **Inspectable headlessly.** The nine-action policy contract, its regression
-  tests, the evidence packet template, and a syntax check of every file under
-  `src/`. These run on macOS, Linux, or Windows without TensorFlow, a display,
-  or the game.
+- **Inspectable headlessly.** The nine-action policy contract, the `GTA5_*`
+  configuration, the motion and stuck-window helpers, the key-event builders,
+  their regression tests, the evidence packet template, and a lint, type, and
+  syntax check of the sources. These run on macOS, Linux, or Windows without
+  TensorFlow, a display, or the game.
 - **Requires a private Windows setup.** Screen capture, dataset collection,
   training, and live keyboard control. These need Windows, a legally obtained
   copy of GTA V, a display, and a dataset the operator records. No dataset,
@@ -25,14 +26,15 @@ Run the commands from the repository root.
 
 | Surface | Command | Expected output | Explicit non-claims |
 | --- | --- | --- | --- |
-| Full local headless gate | `bash scripts/ci-local.sh` | The policy tests report `passed` with no failures, `compileall` prints nothing, and the script exits `0`. | Does not launch GTA V, import TensorFlow, capture the screen, or send a key. Not a driving result. |
-| Headless regression suite | `python -m pytest tests -q` | Every collected test reports `passed`; the summary line shows no failures or errors. | Covers the action encoding and the static evidence template only. Does not validate capture, training, checkpoints, or keyboard delivery. |
+| Full local headless gate | `bash scripts/ci-local.sh` | `uv lock --check` resolves, every test reports `passed`, Ruff prints `All checks passed!`, mypy prints `Success`, and the script ends with `headless gate passed` and exit status `0`. | Does not launch GTA V, install or import TensorFlow, capture the screen, or send a key. Not a driving result. |
+| Headless regression suite | `python -m pytest tests -q` (needs pytest, NumPy, `opencv-python-headless`, and pandas) | Every collected test reports `passed`; the summary line shows no failures or errors. | Covers the action encoding, configuration, motion helpers, key-event builders, and the static evidence template. Does not validate capture, training, checkpoints, or keyboard delivery to the game. |
 | Source syntax check | `python -m compileall -q src` | No output and exit status `0` when every file under `src/` parses. | Parsing is not importing: the Windows and TensorFlow modules are not executed. |
 | Offline Windows run evidence packet template | Read [`../results/evidence-template-v1/README.md`](../results/evidence-template-v1/README.md); the regression suite validates the template files | `manifest.json` reads `"status": "template-unpopulated"` with `null` run fields and `"claims_ready": false`. | The template is empty on purpose. It records no run, dataset, model, score, or telemetry. |
 | Live Windows capture, training, and control workflow | Follow [windows-workflow.md](windows-workflow.md) on authorized Windows hardware | Not run from this repository. An operator's own run produces local batches and checkpoints that stay outside Git. | No live run is retained or implied. The workflow is an experiment guide, not evidence that the closed loop works. |
 
-`scripts/ci-local.sh` is the same script the pull-request workflow runs. The
-broader `python -m pytest tests -q` also collects the evidence template tests.
+`scripts/ci-local.sh` is the same script the pull-request workflow runs, and it
+runs the whole `tests/` suite. Each test module is listed in
+[README — Local validation](../README.md#local-validation).
 
 ## Where to read next
 

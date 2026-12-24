@@ -61,8 +61,9 @@ inventory. None of them are complete, scored, or `READY`.
 ### [GAP] Reproducible dataset and model provenance
 
 Training data and model weights are local inputs and are not retained in this
-repository. Historical scripts still contain machine-specific paths and model
-settings.
+repository. Dataset and model locations come from `GTA5_*` settings described
+in [docs/windows-workflow.md](docs/windows-workflow.md#configuration), but no
+retained run records which values or artifacts it used.
 
 Planned documentation and operator work:
 

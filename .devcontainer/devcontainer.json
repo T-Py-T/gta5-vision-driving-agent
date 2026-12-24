@@ -1,5 +1,5 @@
 {
-  "name": "PythonGTA5 Dev Container",
+  "name": "gta5-vision-driving-agent",
   "image": "python:3.11-slim",
   "features": {
     "ghcr.io/astral-sh/uv/devcontainer-feature@v0.1.2": {}

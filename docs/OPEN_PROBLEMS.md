@@ -13,19 +13,21 @@ keep those boundaries visible without turning missing evidence into a score.
 The portfolio covered here is the path from GTA V screen pixels to one of nine
 keyboard-action classes, followed by optional keyboard control and motion-based
 stuck recovery. The repository can show implementation details and run the
-headless policy regression and Python compilation checks. Those checks do not
-run GTA V, exercise screen capture, send keyboard input, or establish driving
-performance.
+headless regression suite, lint, type, and Python compilation checks. Those
+checks do not run GTA V, exercise screen capture, send keyboard input, or
+establish driving performance.
 
 ## Open items
 
 ### [GAP] Reproducible dataset and model provenance is incomplete
 
 Training data and model weights are local inputs and are not retained in this
-repository. The historical scripts also contain machine-specific paths and
-model settings. A future reproducible run needs an authorized dataset and
-model record, preprocessing/configuration details, dependency versions, and a
-traceable artifact reference; this inventory does not infer any of them.
+repository. Dataset and model locations now come from `GTA5_*` settings
+described in [windows-workflow.md](windows-workflow.md#configuration), but no
+retained run records which values it used. A future reproducible run needs an
+authorized dataset and model record, preprocessing/configuration details,
+dependency versions, and a traceable artifact reference; this inventory does
+not infer any of them.
 
 The unpopulated [evidence packet template](../results/evidence-template-v1/README.md)
 gives an operator a fixed place to record those hashes and environment details
