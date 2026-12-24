@@ -38,6 +38,12 @@ warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
 
+[[tool.mypy.overrides]]
+# The legacy drive loop is untyped and is checked here only because
+# tests/test_motion.py imports it; its own errors are outside the typed scope.
+module = ["src.motion", "src.test_model"]
+ignore_errors = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]

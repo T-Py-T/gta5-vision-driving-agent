@@ -9,9 +9,9 @@ repos:
     rev: e8f7d69b957a30acb2c875078d5fd012de24b64c # v0.16.7
     hooks:
       - id: ruff-check
-        files: ^(tests/|src/policy\.py)$
+        files: ^(tests/|src/).*\.py$
       - id: ruff-format
-        files: ^(tests/|src/policy\.py)$
+        files: ^(tests/|src/).*\.py$
         stages: [manual]
 
   - repo: https://github.com/gitleaks/gitleaks
@@ -22,7 +22,7 @@ repos:
   - repo: local
     hooks:
       - id: compileall-src
-        name: compileall src
-        entry: python3 -m compileall -q src
+        name: compileall src tests
+        entry: python3 -m compileall -q src tests
         language: system
         pass_filenames: false
