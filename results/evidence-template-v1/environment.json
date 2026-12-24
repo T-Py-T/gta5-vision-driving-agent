@@ -1,0 +1,27 @@
+{
+  "schema_version": "evidence-template-v1",
+  "status": "template-unpopulated",
+  "os": null,
+  "python_version": null,
+  "python_requires": ">=3.11,<3.13",
+  "uv_lock_sha256": null,
+  "tensorflow_wheel": null,
+  "tflearn_version": null,
+  "opencv_version": null,
+  "gpu_and_driver": null,
+  "display_resolution": null,
+  "capture_region": [0, 40, 1920, 1120],
+  "model_input_shape": [480, 270, 3],
+  "field_notes": {
+    "os": "Windows edition and build, for example from the winver dialog.",
+    "python_version": "Interpreter that ran the scripts; pyproject.toml requires python_requires.",
+    "uv_lock_sha256": "SHA-256 of uv.lock as used for the run.",
+    "tensorflow_wheel": "Installed TensorFlow wheel name and version.",
+    "tflearn_version": "Installed TFLearn version.",
+    "opencv_version": "Installed opencv-python version.",
+    "gpu_and_driver": "GPU model and driver version, or none for CPU-only runs.",
+    "display_resolution": "Desktop resolution and scaling during capture.",
+    "capture_region": "Default [left, top, right, bottom] from src/collect_data.py; replace with the region actually captured.",
+    "model_input_shape": "[WIDTH, HEIGHT, channels] that src/train_model.py and src/test_model.py reshape frames to."
+  }
+}

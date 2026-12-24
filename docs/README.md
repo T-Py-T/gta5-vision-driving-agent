@@ -11,6 +11,7 @@ claim.
 
 | Document | Purpose |
 | --- | --- |
+| [QUICKSTART.md](QUICKSTART.md) | Five-minute evidence map: what runs headlessly and what needs a private Windows setup |
 | [windows-workflow.md](windows-workflow.md) | Staged Windows experiment guide for capture, training, and live control checks |
 | [OPEN_PROBLEMS.md](OPEN_PROBLEMS.md) | Active inventory of unresolved evidence boundaries and held decisions |
 
@@ -26,6 +27,10 @@ These files live outside `docs/` but are part of the same evidence-bounded portf
 | [../CITATION.cff](../CITATION.cff) | Citation metadata and tip-cite provenance |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | Contribution workflow, validation pointers, evidence boundaries |
 | [../SECURITY.md](../SECURITY.md) | Vulnerability reporting and repository security boundary |
+| [../SUPPORT.md](../SUPPORT.md) | Where to ask questions, report problems, and report vulnerabilities privately |
+| [../GOVERNANCE.md](../GOVERNANCE.md) | Repository stewardship and review boundaries |
+| [../THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | Upstream lineage and preserved third-party license notices |
+| [../results/evidence-template-v1/README.md](../results/evidence-template-v1/README.md) | Unpopulated offline Windows run evidence packet template (manifest, schema, environment record) |
 
 ## Explicit non-claims
 

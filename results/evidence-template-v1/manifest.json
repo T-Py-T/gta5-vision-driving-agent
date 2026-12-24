@@ -1,0 +1,44 @@
+{
+  "schema_version": "evidence-template-v1",
+  "status": "template-unpopulated",
+  "repository_commit": null,
+  "recorded_utc": null,
+  "environment_file": "environment.json",
+  "dataset": {
+    "batch_count": null,
+    "frame_shape": null,
+    "action_classes": [
+      "forward",
+      "reverse",
+      "left",
+      "right",
+      "forward-left",
+      "forward-right",
+      "reverse-left",
+      "reverse-right",
+      "no-key"
+    ],
+    "sha256_manifest": null,
+    "committed_to_git": false
+  },
+  "checkpoint": {
+    "architecture": null,
+    "sha256": null,
+    "committed_to_git": false
+  },
+  "protocol": {
+    "windowed_mode": null,
+    "pause_key_verified": null,
+    "capture_region": null,
+    "scenario_notes": null,
+    "intervention_rules": null
+  },
+  "telemetry": {
+    "log_reference": null,
+    "sha256": null
+  },
+  "non_claims": {
+    "claims_ready": false,
+    "claims_benchmark_score": false
+  }
+}
