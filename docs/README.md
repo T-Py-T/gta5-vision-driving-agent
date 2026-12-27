@@ -11,6 +11,7 @@ claim.
 
 | Document | Purpose |
 | --- | --- |
+| [QUICKSTART.md](QUICKSTART.md) | Five-minute review without GTA V, with expected output and limits for each check |
 | [windows-workflow.md](windows-workflow.md) | Staged Windows experiment guide for capture, training, and live control checks |
 | [OPEN_PROBLEMS.md](OPEN_PROBLEMS.md) | Active inventory of unresolved evidence boundaries and held decisions |
 

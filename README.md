@@ -24,6 +24,7 @@ The code is legacy and rough. It is still a complete loop, and the contract that
 
 ## Contents
 
+- [Five-minute review without GTA V](docs/QUICKSTART.md)
 - [How a frame becomes a keypress](#how-a-frame-becomes-a-keypress)
 - [The nine actions](#the-nine-actions)
 - [Worked example](#worked-example)
