@@ -136,13 +136,13 @@ Use Python 3.11 or 3.12. [`pyproject.toml`](pyproject.toml) requires `>=3.11,<3.
 
 ```text
 ==> pytest tests
-........................................................................ [ 81%]
-................                                                         [100%]
-88 passed in 0.23s
+........................................................................ [ 73%]
+..........................                                               [100%]
+98 passed in 0.35s
 ==> ruff check src tests
 All checks passed!
 ==> mypy src/policy.py src/config.py tests
-Success: no issues found in 7 source files
+Success: no issues found in 8 source files
 ==> compileall src tests
 ==> headless gate passed
 ```
@@ -155,7 +155,8 @@ Each test module checks one contract or helper:
 | [`test_config.py`](tests/test_config.py) | `GTA5_*` settings, batch file naming, and that the scripts import without running or touching Windows |
 | [`test_motion.py`](tests/test_motion.py) | Changed-pixel counts, the 25-frame stuck window, and the action weighting |
 | [`test_input_helpers.py`](tests/test_input_helpers.py) | The key events `directkeys.py` and `keys.py` build, with `SendInput` replaced by a recorder |
-| [`test_evidence_template.py`](tests/test_evidence_template.py) | The evidence template stays unpopulated, and the docs links resolve |
+| [`test_evidence_template.py`](tests/test_evidence_template.py) | The evidence template stays unpopulated, the PR template has no YAML front matter, and docs links and anchors resolve |
+| [`test_lockfile.py`](tests/test_lockfile.py) | `uv.lock` meets the patched dependency floors and workflow actions pin full commit SHAs |
 
 These are inspectable checks of the code around the model. They are not a driving benchmark, and none of them loads a model or plays the game.
 
