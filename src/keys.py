@@ -1,38 +1,45 @@
 # Code by Daniel Kukiela (https://twitter.com/daniel_kukiela)
 
+from __future__ import annotations
+
 import ctypes
-from threading import Thread
-from time import time, sleep
 from queue import Queue
+from threading import Thread
+from time import sleep
+from typing import Any, ClassVar
+
+# One parsed entry of a key string: a key press/release or a pause.
+QueuedKey = dict[str, Any]
+
+
+def _user32() -> Any:
+    # SendInput is looked up per call, not at import, so this module imports on
+    # Linux and macOS, where ctypes has no windll.
+    windll = getattr(ctypes, "windll", None)
+    if windll is None:
+        raise RuntimeError("keys can only send input events on Windows")
+    return windll.user32
 
 
 # main keys class
-class Keys(object):
-
-    common = None
-    standalone = False
-
-    # instance of worker class
-    keys_worker = None
-    keys_process = None
-
+class Keys:
     # key constants
-    direct_keys      = 0x0008
-    virtual_keys     = 0x0000
-    key_press        = 0x0000
-    key_release      = 0x0002
+    direct_keys = 0x0008
+    virtual_keys = 0x0000
+    key_press = 0x0000
+    key_release = 0x0002
 
     # mouse constants
-    mouse_move       = 0x0001
-    mouse_lb_press   = 0x0002
+    mouse_move = 0x0001
+    mouse_lb_press = 0x0002
     mouse_lb_release = 0x0004
-    mouse_rb_press   = 0x0008
+    mouse_rb_press = 0x0008
     mouse_rb_release = 0x0010
-    mouse_mb_press   = 0x0020
+    mouse_mb_press = 0x0020
     mouse_mb_release = 0x0040
 
     # direct keys
-    dk = {
+    dk: ClassVar[dict[str, int]] = {
         "1":            0x02,
         "2":            0x03,
         "3":            0x04,
@@ -143,7 +150,7 @@ class Keys(object):
     }
 
     # virtual keys
-    vk = {
+    vk: ClassVar[dict[str, int]] = {
         "1":            0x31,
         "2":            0x32,
         "3":            0x33,
@@ -254,254 +261,258 @@ class Keys(object):
     }
 
     # setup object
-    def __init__(self, common = None):
+    def __init__(self, common: Any = None) -> None:
         self.keys_worker = KeysWorker(self)
-        # Thread(target=self.keys_worker.processQueue).start()
+        self.keys_process: Thread | None = None
         self.common = common
-        if common is None:
-            self.standalone = True
+        self.standalone = common is None
 
-    # parses keys string and adds keys to the queue
-    def parseKeyString(self, string):
-
-        # print keys
+    # parses keys string and adds keys to the queue; returns the invalid tokens,
+    # or True once the keys are queued
+    def parseKeyString(self, string: str) -> list[str] | bool:
         if not self.standalone:
-            self.common.info("Processing keys: %s" % string)
+            self.common.info(f"Processing keys: {string}")
 
-        key_queue = []
-        errors = []
+        key_queue: list[QueuedKey] = []
+        errors: list[str] = []
 
         # defaults to direct keys
         key_type = self.direct_keys
 
-        # split by comma
-        keys = string.upper().split(",")
-
-        # translate
-        for key in keys:
-
-            # up, down or stroke?
-            up = True
-            down = True
-            direction = key.split("_")
-            subkey = direction[0]
-            if len(direction) >= 2:
-                if direction[1] == 'UP':
-                    down = False
-                else:
-                    up = False
-
-            # switch to virtual keys
-            if subkey == "VK":
-                key_type = self.virtual_keys
-
-            # switch to direct keys
-            elif subkey == "DK":
-                key_type = self.direct_keys
-
-            # key code
-            elif subkey.startswith("0x"):
-                subkey = int(subkey, 16)
-                if subkey > 0 and subkey < 256:
-                    key_queue.append({
-                        "key":  int(subkey),
-                        "okey": subkey,
-                        "time": 0,
-                        "up":   up,
-                        "down": down,
-                        "type": key_type,
-                    })
-                else:
-                    errors.append(key)
-
-            # pause
-            elif subkey.startswith("-"):
-                time = float(subkey.replace("-", ""))/1000
-                if time > 0 and time <= 10:
-                    key_queue.append({
-                        "key":  None,
-                        "okey": "",
-                        "time": time,
-                        "up":   False,
-                        "down": False,
-                        "type": None,
-                    })
-                else:
-                    errors.append(key)
-
-            # direct key
-            elif key_type == self.direct_keys and subkey in self.dk:
-                key_queue.append({
-                    "key":  self.dk[subkey],
-                    "okey": subkey,
-                    "time": 0,
-                    "up":   up,
-                    "down": down,
-                    "type": key_type,
-                })
-
-            # virtual key
-            elif key_type == self.virtual_keys and subkey in self.vk:
-                key_queue.append({
-                    "key":  self.vk[subkey],
-                    "okey": subkey,
-                    "time": 0,
-                    "up":   up,
-                    "down": down,
-                    "type": key_type,
-                })
-
-            # no match?
-            else:
-                errors.append(key)
+        for token in string.upper().split(","):
+            try:
+                key_type, item = self._parse_key_token(token, key_type)
+            except ValueError:
+                errors.append(token)
+                continue
+            if item is not None:
+                key_queue.append(item)
 
         # if there are errors, do not process keys
-        if len(errors):
+        if errors:
             return errors
 
-        # create new thread if there is no active one
-        if self.keys_process is None or not self.keys_process.isAlive():
-            self.keys_process = Thread(target=self.keys_worker.processQueue)
-            self.keys_process.start()
-
-        # add keys to queue
-        for i in key_queue:
-            self.keys_worker.key_queue.put(i)
-        self.keys_worker.key_queue.put(None)
-
+        self._enqueue_parsed_keys(key_queue)
         return True
 
+    # returns the key type in force after the token and the queue entry it adds,
+    # if any; raises ValueError for a token that is not a valid key or pause
+    def _parse_key_token(
+        self, token: str, key_type: int
+    ) -> tuple[int, QueuedKey | None]:
+        # up, down or stroke?
+        subkey, *direction = token.split("_")
+        up = not direction or direction[0] == "UP"
+        down = not direction or direction[0] != "UP"
+
+        # switch between virtual and direct keys
+        if subkey == "VK":
+            return self.virtual_keys, None
+        if subkey == "DK":
+            return self.direct_keys, None
+
+        # key code; the string was upper-cased, so "0x01" arrives as "0X01"
+        if subkey.startswith("0X"):
+            code = self._parse_hex_code(subkey)
+        elif subkey.startswith("-"):
+            return key_type, self._parse_pause(subkey)
+        else:
+            code = self._lookup_key_name(subkey, key_type)
+        return key_type, self._key_item(code, subkey, up, down, key_type)
+
+    @staticmethod
+    def _parse_hex_code(subkey: str) -> int:
+        code = int(subkey, 16)
+        if not 0 < code < 256:
+            raise ValueError(f"key code out of range: {subkey}")
+        return code
+
+    # pause token, in milliseconds
+    @staticmethod
+    def _parse_pause(subkey: str) -> QueuedKey:
+        pause_seconds = float(subkey.replace("-", "")) / 1000
+        if not 0 < pause_seconds <= 10:
+            raise ValueError(f"pause out of range: {subkey}")
+        return {
+            "key": None,
+            "okey": "",
+            "time": pause_seconds,
+            "up": False,
+            "down": False,
+            "type": None,
+        }
+
+    # direct or virtual key name
+    def _lookup_key_name(self, subkey: str, key_type: int) -> int:
+        lookup_table = self.dk if key_type == self.direct_keys else self.vk
+        if subkey not in lookup_table:
+            raise ValueError(f"unknown key: {subkey}")
+        return lookup_table[subkey]
+
+    @staticmethod
+    def _key_item(
+        code: int, name: str, up: bool, down: bool, key_type: int
+    ) -> QueuedKey:
+        return {
+            "key": code,
+            "okey": name,
+            "time": 0,
+            "up": up,
+            "down": down,
+            "type": key_type,
+        }
+
+    def _enqueue_parsed_keys(self, key_queue: list[QueuedKey]) -> None:
+        # create new thread if there is no active one
+        if self.keys_process is None or not self.keys_process.is_alive():
+            self.keys_process = Thread(target=self.keys_worker.process_queue)
+            self.keys_process.start()
+
+        # add keys to queue; None marks the end of this batch
+        for item in key_queue:
+            self.keys_worker.key_queue.put(item)
+        self.keys_worker.key_queue.put(None)
+
     # direct key press
-    def directKey(self, key, direction = None, type = None):
-        if type is None:
-            type = self.direct_keys
+    def directKey(
+        self, key: str, direction: int | None = None, key_type: int | None = None
+    ) -> None:
+        if key_type is None:
+            key_type = self.direct_keys
         if direction is None:
             direction = self.key_press
-        if key.startswith("0x"):
-            key = int(key, 16)
+        if key.lower().startswith("0x"):
+            code = int(key, 16)
         else:
-            key = key.upper()
-            lookup_table = self.dk if type == self.direct_keys else self.vk
-            key = lookup_table[key] if key in lookup_table else 0x0000
+            lookup_table = self.dk if key_type == self.direct_keys else self.vk
+            code = lookup_table.get(key.upper(), 0)
 
-        self.keys_worker.sendKey(key, direction | type)
+        self.keys_worker.send_key(code, direction | key_type)
 
     # direct mouse move or button press
-    def directMouse(self, dx = 0, dy = 0, buttons = 0):
-        self.keys_worker.sendMouse(dx, dy, buttons)
+    def directMouse(self, dx: int = 0, dy: int = 0, buttons: int = 0) -> None:
+        self.keys_worker.send_mouse(dx, dy, buttons)
 
 
 # threaded sending keys class
-class KeysWorker():
-
-    # keys object
-    keys = None
-
-    # queue of keys
-    key_queue = Queue()
-
-    # init
-    def __init__(self, keys):
+class KeysWorker:
+    def __init__(self, keys: Keys) -> None:
         self.keys = keys
+        self.key_queue: Queue[QueuedKey | None] = Queue()
 
     # main function, process key's queue in loop
-    def processQueue(self):
-
-        # endless loop
+    def process_queue(self) -> None:
         while True:
+            item = self.key_queue.get()
 
-            # get one key
-            key = self.key_queue.get()
-
-            # terminate process if queue is empty
-            if key is None:
+            # end of a batch: stop once nothing else is queued
+            if item is None:
                 self.key_queue.task_done()
                 if self.key_queue.empty():
                     return
                 continue
-            # print key
-            elif not self.keys.standalone:
-                self.keys.common.info("Key: \033[1;35m%s/%s\033[0;37m, duration: \033[1;35m%f\033[0;37m, direction: \033[1;35m%s\033[0;37m, type: \033[1;35m%s" % (
-                    key["okey"] if key["okey"] else "None",
-                    key["key"], key["time"],
-                    "UP" if key["up"] and not key["down"] else "DOWN" if not key["up"] and key["down"] else "BOTH" if key["up"] and key["down"] else "NONE",
-                    "None" if key["type"] is None else "DK" if key["type"] == self.keys.direct_keys else "VK"), "\033[0;35mKEY:    \033[0;37m"
-                )
 
-            # if it's a key
-            if key["key"]:
-
-                # press
-                if key["down"]:
-                    self.sendKey(key["key"], self.keys.key_press | key["type"])
-
-                # wait
-                sleep(key["time"])
-
-                # and release
-                if key["up"]:
-                    self.sendKey(key["key"], self.keys.key_release | key["type"])
-
-            # not an actual key, just pause
-            else:
-                sleep(key["time"])
+            if not self.keys.standalone:
+                self._log_queued_item(item)
+            self._dispatch_queued_item(item)
 
             # mark as done (decrement internal queue counter)
             self.key_queue.task_done()
 
+    def _dispatch_queued_item(self, item: QueuedKey) -> None:
+        # not an actual key, just pause
+        if not item["key"]:
+            sleep(item["time"])
+            return
+
+        if item["down"]:
+            self.send_key(item["key"], self.keys.key_press | item["type"])
+        sleep(item["time"])
+        if item["up"]:
+            self.send_key(item["key"], self.keys.key_release | item["type"])
+
+    def _log_queued_item(self, item: QueuedKey) -> None:
+        highlight = "\033[1;35m"
+        plain = "\033[0;37m"
+        name = item["okey"] or "None"
+        self.keys.common.info(
+            f"Key: {highlight}{name}/{item['key']}{plain}, "
+            f"duration: {highlight}{item['time']:f}{plain}, "
+            f"direction: {highlight}{self._format_direction(item)}{plain}, "
+            f"type: {highlight}{self._format_key_type(item)}",
+            f"\033[0;35mKEY:    {plain}",
+        )
+
+    @staticmethod
+    def _format_direction(item: QueuedKey) -> str:
+        if item["up"] and item["down"]:
+            return "BOTH"
+        if item["up"]:
+            return "UP"
+        if item["down"]:
+            return "DOWN"
+        return "NONE"
+
+    def _format_key_type(self, item: QueuedKey) -> str:
+        if item["type"] is None:
+            return "None"
+        if item["type"] == self.keys.direct_keys:
+            return "DK"
+        return "VK"
+
     # send key
-    def sendKey(self, key, type):
-        self.SendInput(self.Keyboard(key, type))
+    def send_key(self, key: int, flags: int) -> None:
+        self.send_input(self.keyboard(key, flags))
 
     # send mouse
-    def sendMouse(self, dx, dy, buttons):
+    def send_mouse(self, dx: int, dy: int, buttons: int) -> None:
         if dx != 0 or dy != 0:
             buttons |= self.keys.mouse_move
-        self.SendInput(self.Mouse(buttons, dx, dy))
+        self.send_input(self.mouse(buttons, dx, dy))
 
     # send input
-    def SendInput(self, *inputs):
-        nInputs = len(inputs)
-        LPINPUT = INPUT * nInputs
-        pInputs = LPINPUT(*inputs)
-        cbSize = ctypes.c_int(ctypes.sizeof(INPUT))
-        return ctypes.windll.user32.SendInput(nInputs, pInputs, cbSize)
+    def send_input(self, *inputs: INPUT) -> int:
+        n_inputs = len(inputs)
+        input_array = (INPUT * n_inputs)(*inputs)
+        cb_size = ctypes.c_int(ctypes.sizeof(INPUT))
+        result: int = _user32().SendInput(n_inputs, input_array, cb_size)
+        return result
 
     # get input object
-    def Input(self, structure):
+    def build_input(self, structure: ctypes.Structure) -> INPUT:
         if isinstance(structure, MOUSEINPUT):
             return INPUT(0, _INPUTunion(mi=structure))
         if isinstance(structure, KEYBDINPUT):
             return INPUT(1, _INPUTunion(ki=structure))
         if isinstance(structure, HARDWAREINPUT):
             return INPUT(2, _INPUTunion(hi=structure))
-        raise TypeError('Cannot create INPUT structure!')
+        raise TypeError("Cannot create INPUT structure!")
 
     # mouse input
-    def MouseInput(self, flags, x, y, data):
+    def mouse_input(self, flags: int, x: int, y: int, data: int) -> MOUSEINPUT:
         return MOUSEINPUT(x, y, data, flags, 0, None)
 
     # keyboard input
-    def KeybdInput(self, code, flags):
+    def keybd_input(self, code: int, flags: int) -> KEYBDINPUT:
         return KEYBDINPUT(code, code, flags, 0, None)
 
     # hardware input
-    def HardwareInput(self, message, parameter):
-        return HARDWAREINPUT(message & 0xFFFFFFFF,
-                             parameter & 0xFFFF,
-                             parameter >> 16 & 0xFFFF)
+    def hardware_input(self, message: int, parameter: int) -> HARDWAREINPUT:
+        return HARDWAREINPUT(
+            message & 0xFFFFFFFF, parameter & 0xFFFF, parameter >> 16 & 0xFFFF
+        )
 
     # mouse object
-    def Mouse(self, flags, x=0, y=0, data=0):
-        return self.Input(self.MouseInput(flags, x, y, data))
+    def mouse(self, flags: int, x: int = 0, y: int = 0, data: int = 0) -> INPUT:
+        return self.build_input(self.mouse_input(flags, x, y, data))
 
     # keyboard object
-    def Keyboard(self, code, flags=0):
-        return self.Input(self.KeybdInput(code, flags))
+    def keyboard(self, code: int, flags: int = 0) -> INPUT:
+        return self.build_input(self.keybd_input(code, flags))
 
     # hardware object
-    def Hardware(self, message, parameter=0):
-        return self.Input(self.HardwareInput(message, parameter))
+    def hardware(self, message: int, parameter: int = 0) -> INPUT:
+        return self.build_input(self.hardware_input(message, parameter))
 
 
 # types
@@ -512,48 +523,46 @@ WORD = ctypes.c_ushort
 
 
 class MOUSEINPUT(ctypes.Structure):
-    _fields_ = (('dx', LONG),
-                ('dy', LONG),
-                ('mouseData', DWORD),
-                ('dwFlags', DWORD),
-                ('time', DWORD),
-                ('dwExtraInfo', ULONG_PTR))
+    _fields_ = (
+        ("dx", LONG),
+        ("dy", LONG),
+        ("mouseData", DWORD),
+        ("dwFlags", DWORD),
+        ("time", DWORD),
+        ("dwExtraInfo", ULONG_PTR),
+    )
 
 
 class KEYBDINPUT(ctypes.Structure):
-    _fields_ = (('wVk', WORD),
-                ('wScan', WORD),
-                ('dwFlags', DWORD),
-                ('time', DWORD),
-                ('dwExtraInfo', ULONG_PTR))
+    _fields_ = (
+        ("wVk", WORD),
+        ("wScan", WORD),
+        ("dwFlags", DWORD),
+        ("time", DWORD),
+        ("dwExtraInfo", ULONG_PTR),
+    )
 
 
 class HARDWAREINPUT(ctypes.Structure):
-    _fields_ = (('uMsg', DWORD),
-                ('wParamL', WORD),
-                ('wParamH', WORD))
+    _fields_ = (("uMsg", DWORD), ("wParamL", WORD), ("wParamH", WORD))
 
 
 class _INPUTunion(ctypes.Union):
-    _fields_ = (('mi', MOUSEINPUT),
-                ('ki', KEYBDINPUT),
-                ('hi', HARDWAREINPUT))
+    _fields_ = (("mi", MOUSEINPUT), ("ki", KEYBDINPUT), ("hi", HARDWAREINPUT))
 
 
 class INPUT(ctypes.Structure):
-    _fields_ = (('type', DWORD),
-                ('union', _INPUTunion))
+    _fields_ = (("type", DWORD), ("union", _INPUTunion))
 
 
-
-#example:
-if __name__ == '__main__':
+# example:
+if __name__ == "__main__":
     sleep(3)
     keys = Keys()
 
     # mouse movement
     for i in range(100):
-        keys.directMouse(-1*i, 0)
+        keys.directMouse(-1 * i, 0)
         sleep(0.004)
 
     # mouse keys
@@ -564,25 +573,25 @@ if __name__ == '__main__':
     keys.directMouse(buttons=keys.mouse_lb_release)
     sleep(0.5)
     keys.directMouse(buttons=keys.mouse_rb_release)
-    
+
     # or
     keys.directMouse(buttons=keys.mouse_lb_press | keys.mouse_rb_press)
     sleep(2)
     keys.directMouse(buttons=keys.mouse_lb_release | keys.mouse_rb_release)
-    
+
     # keyboard (direct keys)
     keys.directKey("a")
     sleep(0.04)
     keys.directKey("a", keys.key_release)
-    
+
     # keyboard (virtual keys)
-    keys.directKey("a", type=keys.virtual_keys)
+    keys.directKey("a", key_type=keys.virtual_keys)
     sleep(0.04)
     keys.directKey("a", keys.key_release, keys.virtual_keys)
-    
-    # queue of keys (direct keys, threaded, only for keybord input)
-    keys.parseKeyString("a_down,-4,a_up,0x01")  # -4 - pause for 4 ms, 0x00 - hex code of Esc
-    
-    # queue of keys (virtual keys, threaded, only for keybord input)
-    keys.parseKeyString("vk,a_down,-4,a_up")  # -4 - pause for 4 ms
 
+    # queue of keys (direct keys, threaded, only for keyboard input)
+    # -4 - pause for 4 ms, 0x01 - hex code of Esc
+    keys.parseKeyString("a_down,-4,a_up,0x01")
+
+    # queue of keys (virtual keys, threaded, only for keyboard input)
+    keys.parseKeyString("vk,a_down,-4,a_up")  # -4 - pause for 4 ms

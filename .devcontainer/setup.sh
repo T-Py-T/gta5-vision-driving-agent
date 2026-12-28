@@ -17,5 +17,5 @@ else
     uv pip install -e .
 fi
 
-echo "[INFO] PythonGTA5 environment is ready!"
+echo "[INFO] gta5-vision-driving-agent environment is ready!"
 echo "[INFO] You can now run your Python scripts or tests inside the container." 

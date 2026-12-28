@@ -6,9 +6,6 @@
 import ctypes
 import time
 
-SendInput = ctypes.windll.user32.SendInput
-
-
 W = 0x11
 A = 0x1E
 S = 0x1F
@@ -19,55 +16,86 @@ NP_4 = 0x4B
 NP_6 = 0x4D
 NP_8 = 0x48
 
-# C struct redefinitions 
+INPUT_KEYBOARD = 1
+KEYEVENTF_SCANCODE = 0x0008
+KEYEVENTF_KEYUP = 0x0002
+
+# C struct redefinitions
 PUL = ctypes.POINTER(ctypes.c_ulong)
+
+
 class KeyBdInput(ctypes.Structure):
-    _fields_ = [("wVk", ctypes.c_ushort),
-                ("wScan", ctypes.c_ushort),
-                ("dwFlags", ctypes.c_ulong),
-                ("time", ctypes.c_ulong),
-                ("dwExtraInfo", PUL)]
+    _fields_ = [
+        ("wVk", ctypes.c_ushort),
+        ("wScan", ctypes.c_ushort),
+        ("dwFlags", ctypes.c_ulong),
+        ("time", ctypes.c_ulong),
+        ("dwExtraInfo", PUL),
+    ]
+
 
 class HardwareInput(ctypes.Structure):
-    _fields_ = [("uMsg", ctypes.c_ulong),
-                ("wParamL", ctypes.c_short),
-                ("wParamH", ctypes.c_ushort)]
+    _fields_ = [
+        ("uMsg", ctypes.c_ulong),
+        ("wParamL", ctypes.c_short),
+        ("wParamH", ctypes.c_ushort),
+    ]
+
 
 class MouseInput(ctypes.Structure):
-    _fields_ = [("dx", ctypes.c_long),
-                ("dy", ctypes.c_long),
-                ("mouseData", ctypes.c_ulong),
-                ("dwFlags", ctypes.c_ulong),
-                ("time",ctypes.c_ulong),
-                ("dwExtraInfo", PUL)]
+    _fields_ = [
+        ("dx", ctypes.c_long),
+        ("dy", ctypes.c_long),
+        ("mouseData", ctypes.c_ulong),
+        ("dwFlags", ctypes.c_ulong),
+        ("time", ctypes.c_ulong),
+        ("dwExtraInfo", PUL),
+    ]
 
-class Input_I(ctypes.Union):
-    _fields_ = [("ki", KeyBdInput),
-                 ("mi", MouseInput),
-                 ("hi", HardwareInput)]
+
+class InputI(ctypes.Union):
+    _fields_ = [("ki", KeyBdInput), ("mi", MouseInput), ("hi", HardwareInput)]
+
 
 class Input(ctypes.Structure):
-    _fields_ = [("type", ctypes.c_ulong),
-                ("ii", Input_I)]
+    _fields_ = [("type", ctypes.c_ulong), ("ii", InputI)]
 
-# Actuals Functions
 
-def PressKey(hexKeyCode):
+# Actual functions
+
+
+def _send_input(event: Input) -> int:
+    # SendInput is looked up per call, not at import, so this module imports and
+    # builds Input structs on Linux and macOS, where ctypes has no windll.
+    windll = getattr(ctypes, "windll", None)
+    if windll is None:
+        raise RuntimeError("directkeys can only send key events on Windows")
+    result: int = windll.user32.SendInput(1, ctypes.pointer(event), ctypes.sizeof(event))
+    return result
+
+
+def _keyboard_event(hex_key_code: int, flags: int) -> Input:
     extra = ctypes.c_ulong(0)
-    ii_ = Input_I()
-    ii_.ki = KeyBdInput( 0, hexKeyCode, 0x0008, 0, ctypes.pointer(extra) )
-    x = Input( ctypes.c_ulong(1), ii_ )
-    ctypes.windll.user32.SendInput(1, ctypes.pointer(x), ctypes.sizeof(x))
+    ii_ = InputI()
+    ii_.ki = KeyBdInput(0, hex_key_code, flags, 0, ctypes.pointer(extra))
+    return Input(ctypes.c_ulong(INPUT_KEYBOARD), ii_)
 
-def ReleaseKey(hexKeyCode):
-    extra = ctypes.c_ulong(0)
-    ii_ = Input_I()
-    ii_.ki = KeyBdInput( 0, hexKeyCode, 0x0008 | 0x0002, 0, ctypes.pointer(extra) )
-    x = Input( ctypes.c_ulong(1), ii_ )
-    ctypes.windll.user32.SendInput(1, ctypes.pointer(x), ctypes.sizeof(x))
 
-if __name__ == '__main__':
-    PressKey(0x11)
+def press_key(hex_key_code: int) -> None:
+    _send_input(_keyboard_event(hex_key_code, KEYEVENTF_SCANCODE))
+
+
+def release_key(hex_key_code: int) -> None:
+    _send_input(_keyboard_event(hex_key_code, KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP))
+
+
+# Callers import the original names: from directkeys import PressKey, ReleaseKey
+PressKey = press_key
+ReleaseKey = release_key
+
+
+if __name__ == "__main__":
+    press_key(0x11)
     time.sleep(1)
-    ReleaseKey(0x11)
+    release_key(0x11)
     time.sleep(1)

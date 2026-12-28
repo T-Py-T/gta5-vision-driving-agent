@@ -5,8 +5,12 @@ on:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore:
-      - "**/*.md"
-      - "docs/**"
+      - "CHANGELOG.md"
+      - "LICENSE"
+      - "THIRD_PARTY_NOTICES.md"
+      - "CODE_OF_CONDUCT.md"
+      - "GOVERNANCE.md"
+      - "CITATION.cff"
   workflow_dispatch:
 
 concurrency:

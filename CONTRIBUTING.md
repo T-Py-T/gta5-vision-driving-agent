@@ -20,13 +20,28 @@ changes focused, reviewable, and honest about what the repository can support.
 
 ## Evidence and claims
 
-Read [README — Evidence status](README.md#evidence-status) before describing results. Do not
+Read [README — Evidence status](README.md#evidence-status) and the
+[quickstart evidence map](docs/QUICKSTART.md) before describing results. Do not
 claim benchmark scores, driving performance, or `READY` status that the
-retained evidence does not support.
+retained evidence does not support. A local Windows run is recorded in a copy
+of the [offline run evidence template](results/evidence-template-v1/README.md)
+kept outside the repository, never in the template folder itself.
 
 ## Local validation
 
-Use the headless checks in [README — Local validation](README.md#local-validation).
+Run both before you commit and again before you open or update a pull request:
+
+```bash
+bash scripts/ci-local.sh
+pre-commit run --all-files
+```
+
+`scripts/ci-local.sh` is the same headless gate the pull-request workflow runs;
+[README — Local validation](README.md#local-validation) lists its steps. The
+pre-commit hooks check YAML and TOML syntax, lint Python with Ruff, scan for
+secrets, and compile `src` and `tests`. Install them once with
+`pre-commit install` to run them on every commit.
+
 For Windows capture or keyboard control changes, also review
 [docs/windows-workflow.md](docs/windows-workflow.md) and note machine-specific
 assumptions in the pull request.
@@ -36,4 +51,5 @@ assumptions in the pull request.
 1. Describe the change, its evidence, and the validation you ran.
 2. Add or update tests for executable behavior; keep documentation aligned with
    what you can support.
-3. Wait for pull-request checks to pass before requesting merge.
+3. Paste the passing local `scripts/ci-local.sh` output, then wait for
+   pull-request checks to pass before requesting merge.

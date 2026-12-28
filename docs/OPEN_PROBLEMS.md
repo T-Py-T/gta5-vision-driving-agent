@@ -13,26 +13,37 @@ keep those boundaries visible without turning missing evidence into a score.
 The portfolio covered here is the path from GTA V screen pixels to one of nine
 keyboard-action classes, followed by optional keyboard control and motion-based
 stuck recovery. The repository can show implementation details and run the
-headless policy regression and Python compilation checks. Those checks do not
-run GTA V, exercise screen capture, send keyboard input, or establish driving
-performance.
+headless regression suite, lint, type, and Python compilation checks. Those
+checks do not run GTA V, exercise screen capture, send keyboard input, or
+establish driving performance.
 
 ## Open items
 
 ### [GAP] Reproducible dataset and model provenance is incomplete
 
 Training data and model weights are local inputs and are not retained in this
-repository. The historical scripts also contain machine-specific paths and
-model settings. A future reproducible run needs an authorized dataset and
-model record, preprocessing/configuration details, dependency versions, and a
-traceable artifact reference; this inventory does not infer any of them.
+repository. Dataset and model locations now come from `GTA5_*` settings
+described in [windows-workflow.md](windows-workflow.md#configuration), but no
+retained run records which values it used. A future reproducible run needs an
+authorized dataset and model record, preprocessing/configuration details,
+dependency versions, and a traceable artifact reference; this inventory does
+not infer any of them.
+
+The unpopulated [evidence packet template](../results/evidence-template-v1/README.md)
+gives an operator a fixed place to record those hashes and environment details
+without committing the raw files. It contains no run. The
+[quickstart evidence map](QUICKSTART.md) separates what is inspectable today
+from what needs a private Windows setup.
 
 ### [UNTESTED] Gameplay and simulation evidence is not retained
 
 There is no source gameplay recording or retained GTA V run showing the agent
 collecting frames, predicting actions, controlling the vehicle, or recovering
 from a stuck state. The Windows workflow is an experiment guide, not evidence
-that the closed loop works in a current game or environment.
+that the closed loop works in a current game or environment. An operator who
+runs it can record the session in a copy of the
+[evidence packet template](../results/evidence-template-v1/README.md); the
+template itself records nothing.
 
 ### [GAP] Evaluation protocol and telemetry are undefined for a retained run
 
@@ -40,7 +51,11 @@ No retained evaluation defines routes or scenarios, initialization conditions,
 run duration, intervention rules, failure categories, telemetry fields, or
 repetition requirements. Until an authorized evaluation records those inputs
 and its raw outputs, driving-performance metrics cannot be compared or
-reported. Do not invent scores, success rates, or other results.
+reported. Do not invent scores, success rates, or other results. The
+[evidence packet template](../results/evidence-template-v1/README.md) keeps
+`claims_ready` and `claims_benchmark_score` fixed at `false` for this reason;
+see the [quickstart evidence map](QUICKSTART.md) for what the headless checks
+do and do not show.
 
 ### [UNTESTED] Action coverage and behavior under live input remain open
 

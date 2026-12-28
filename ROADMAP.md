@@ -17,20 +17,36 @@ This roadmap is written against `main` after
 documentation ships remain recorded in [CHANGELOG.md](CHANGELOG.md).
 Nothing below upgrades that baseline to `READY`.
 
+Later repository-hygiene ships on `main`, recorded as provenance pointers only:
+
+| PR | Merge tip | Change |
+| --- | --- | --- |
+| [#48](https://github.com/T-Py-T/gta5-vision-driving-agent/pull/48) | `7f179e3f` | Dependabot configuration for GitHub Actions updates |
+| [#49](https://github.com/T-Py-T/gta5-vision-driving-agent/pull/49) | `2fbb4ab2` | Leaner pull-request template |
+| [#64](https://github.com/T-Py-T/gta5-vision-driving-agent/pull/64) | `bc7ce574` | Pull-request checks through `scripts/ci-local.sh`, plus pre-commit hooks |
+
+None of these ships changes the evidence boundary or establishes `READY`.
+
 For the README evidence-status boundary and explicit non-claims, see
 [README.md#evidence-status](README.md#evidence-status). That cross-link is
 provenance only; it does not imply `READY`.
 
 ## What is inspectable today
 
-The README describes a bounded evidence path that exists on `main` without
-GTA V, trained weights, or retained gameplay recordings:
+A bounded evidence path exists on `main` without GTA V, trained weights, or
+retained gameplay recordings:
 
 - the nine-action policy contract in [`src/policy.py`](src/policy.py);
-- the headless regression suite in [`tests/test_policy.py`](tests/test_policy.py);
-- Python syntax checks via `python -m compileall -q src`; and
+- the headless regression suite in [`tests/`](tests/);
+- Python syntax checks via `python -m compileall -q src`;
 - the staged Windows experiment guide in
-  [docs/windows-workflow.md](docs/windows-workflow.md).
+  [docs/windows-workflow.md](docs/windows-workflow.md); and
+- the unpopulated offline run
+  [evidence packet template](results/evidence-template-v1/README.md), which
+  the headless suite validates.
+
+The [quickstart evidence map](docs/QUICKSTART.md) lists each of these with its
+command, expected output, and explicit non-claims.
 
 These artifacts support code review and local headless validation. They are not
 a driving-performance result and do not authorize live control without a
@@ -45,17 +61,21 @@ inventory. None of them are complete, scored, or `READY`.
 ### [GAP] Reproducible dataset and model provenance
 
 Training data and model weights are local inputs and are not retained in this
-repository. Historical scripts still contain machine-specific paths and model
-settings.
+repository. Dataset and model locations come from `GTA5_*` settings described
+in [docs/windows-workflow.md](docs/windows-workflow.md#configuration), but no
+retained run records which values or artifacts it used.
 
 Planned documentation and operator work:
 
 - record an authorized dataset and model artifact reference outside Git when one
   exists;
 - document preprocessing, configuration, and dependency versions for any future
-  reproducible run; and
+  reproducible run;
 - trace the collect → balance → train path described in the README and Windows
-  workflow without inferring missing artifacts.
+  workflow without inferring missing artifacts; and
+- record any such run in a copy of the
+  [evidence packet template](results/evidence-template-v1/README.md), which
+  holds hashes and metadata only, never the raw dataset or weights.
 
 ### [UNTESTED] Gameplay and simulation evidence
 
@@ -67,7 +87,8 @@ Planned work:
 - run the closed loop only in an authorized safe game session with a manual stop
   key, following [docs/windows-workflow.md](docs/windows-workflow.md);
 - retain configuration, capture geometry, and run records needed to interpret
-  any result; and
+  any result, using the
+  [evidence packet template](results/evidence-template-v1/README.md); and
 - treat the workflow as an experiment guide until bounded evidence is retained.
 
 ### [GAP] Evaluation protocol and telemetry

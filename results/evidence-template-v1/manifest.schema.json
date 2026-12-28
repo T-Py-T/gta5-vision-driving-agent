@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Offline Windows run evidence manifest (evidence-template-v1)",
+  "description": "Records hashes and metadata for one local Windows run. Raw datasets, model weights, credentials, and unredacted desktop captures stay outside Git. Records no score.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "status",
+    "repository_commit",
+    "recorded_utc",
+    "environment_file",
+    "dataset",
+    "checkpoint",
+    "protocol",
+    "telemetry",
+    "non_claims"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "evidence-template-v1"
+    },
+    "status": {
+      "enum": ["template-unpopulated", "recorded-local-run"]
+    },
+    "repository_commit": {
+      "description": "Full 40-character commit of this repository used for the run.",
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "recorded_utc": {
+      "description": "When the run record was written, as an RFC 3339 UTC timestamp ending in Z.",
+      "type": ["string", "null"],
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "environment_file": {
+      "description": "Environment record beside this manifest.",
+      "const": "environment.json"
+    },
+    "dataset": {
+      "type": "object",
+      "required": [
+        "batch_count",
+        "frame_shape",
+        "action_classes",
+        "sha256_manifest",
+        "committed_to_git"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "batch_count": {
+          "description": "Number of local .npy batches used.",
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "frame_shape": {
+          "description": "Shape of one stored frame array, as read back from a batch.",
+          "type": ["array", "null"],
+          "items": {"type": "integer", "minimum": 1},
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "action_classes": {
+          "description": "Label order the dataset was recorded with; must match src/policy.py ACTION_LABELS.",
+          "type": "array",
+          "items": {"type": "string"},
+          "minItems": 9,
+          "maxItems": 9
+        },
+        "sha256_manifest": {
+          "description": "SHA-256 of a local checksum list (one sha256 line per batch file); the list itself stays outside Git.",
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "committed_to_git": {
+          "const": false
+        }
+      }
+    },
+    "checkpoint": {
+      "type": "object",
+      "required": ["architecture", "sha256", "committed_to_git"],
+      "additionalProperties": false,
+      "properties": {
+        "architecture": {
+          "description": "Model function used, such as the inception_v3 alias in src/models.py.",
+          "type": ["string", "null"]
+        },
+        "sha256": {
+          "description": "SHA-256 of the checkpoint files, concatenated in sorted name order.",
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "committed_to_git": {
+          "const": false
+        }
+      }
+    },
+    "protocol": {
+      "type": "object",
+      "required": [
+        "windowed_mode",
+        "pause_key_verified",
+        "capture_region",
+        "scenario_notes",
+        "intervention_rules"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "windowed_mode": {
+          "type": ["boolean", "null"]
+        },
+        "pause_key_verified": {
+          "description": "True only after the T pause key was observed to stop input in the session.",
+          "type": ["boolean", "null"]
+        },
+        "capture_region": {
+          "description": "Desktop region [left, top, right, bottom] actually captured.",
+          "type": ["array", "null"],
+          "items": {"type": "integer", "minimum": 0},
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "scenario_notes": {
+          "description": "Where and how the session started, in plain words.",
+          "type": ["string", "null"]
+        },
+        "intervention_rules": {
+          "description": "When the operator pauses or stops the agent.",
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "telemetry": {
+      "type": "object",
+      "required": ["log_reference", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "log_reference": {
+          "description": "Name or archive reference of the raw run log kept outside Git.",
+          "type": ["string", "null"]
+        },
+        "sha256": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "non_claims": {
+      "type": "object",
+      "required": ["claims_ready", "claims_benchmark_score"],
+      "additionalProperties": false,
+      "properties": {
+        "claims_ready": {
+          "const": false
+        },
+        "claims_benchmark_score": {
+          "const": false
+        }
+      }
+    }
+  }
+}

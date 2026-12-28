@@ -14,17 +14,28 @@ See the License for the specific language governing permissions and
 limitations under the License.
 '''
 
+import tensorflow as tf
 import tflearn
-from tflearn.layers.conv import conv_2d, max_pool_2d,avg_pool_2d, conv_3d, max_pool_3d, avg_pool_3d
-from tflearn.layers.core import input_data, dropout, fully_connected
+from tflearn.layers.conv import (
+    avg_pool_2d,
+    avg_pool_3d,
+    conv_2d,
+    conv_3d,
+    max_pool_2d,
+    max_pool_3d,
+)
+from tflearn.layers.core import dropout, fully_connected, input_data
 from tflearn.layers.estimator import regression
-from tflearn.layers.normalization import local_response_normalization
 from tflearn.layers.merge_ops import merge
+from tflearn.layers.normalization import local_response_normalization
+
+DEFAULT_MODEL_NAME = "sentnet_color.model"
+ALEXNET_CHECKPOINT = "model_alexnet"
 
 #used in v0.03-v0.06+
-def otherception3(width, height, frame_count, lr, output=9, model_name = 'otherception.model', device = 'gpu', num = '0'):
-    with tf.device('/{}:{}'.format(device,num)):
-        network = input_data(shape=[None, width, height,3], name='input')
+def otherception3(width, height, channels, lr, output=9, model_name = 'otherception.model', device = 'gpu', num = '0'):
+    with tf.device(f"/{device}:{num}"):
+        network = input_data(shape=[None, width, height, channels], name='input')
         conv1_7_7 = conv_2d(network, 64, 28, strides=4, activation='relu', name = 'conv1_7_7_s2')
         pool1_3_3 = max_pool_2d(conv1_7_7, 9,strides=4)
         pool1_3_3 = local_response_normalization(pool1_3_3)
@@ -145,15 +156,15 @@ def otherception3(width, height, frame_count, lr, output=9, model_name = 'otherc
                              loss='categorical_crossentropy',
                              learning_rate=lr, name='targets')
         
-        model = tflearn.DNN(network,
-                            max_checkpoints=0, tensorboard_verbose=0,tensorboard_dir='log')
+        model = tflearn.DNN(network, checkpoint_path=model_name,
+                            max_checkpoints=1, tensorboard_verbose=0,tensorboard_dir='log')
 
         return model
 
 
 
-def resnext(width, height, frame_count, lr, output=9, model_name = 'sentnet_color.model'):
-    net = input_data(shape=[None, width, height, 3], name='input')
+def resnext(width, height, channels, lr, output=9, model_name = DEFAULT_MODEL_NAME, n=5):
+    net = input_data(shape=[None, width, height, channels], name='input')
     net = tflearn.conv_2d(net, 16, 3, regularizer='L2', weight_decay=0.0001)
     net = tflearn.layers.conv.resnext_block(net, n, 16, 32)
     net = tflearn.resnext_block(net, 1, 32, 32, downsample=True)
@@ -165,18 +176,18 @@ def resnext(width, height, frame_count, lr, output=9, model_name = 'sentnet_colo
     net = tflearn.global_avg_pool(net)
     # Regression
     net = tflearn.fully_connected(net, output, activation='softmax')
-    opt = tflearn.Momentum(0.1, lr_decay=0.1, decay_step=32000, staircase=True)
+    opt = tflearn.Momentum(lr, lr_decay=0.1, decay_step=32000, staircase=True)
     net = tflearn.regression(net, optimizer=opt,
                              loss='categorical_crossentropy')
 
-    model = tflearn.DNN(net,
-                        max_checkpoints=0, tensorboard_verbose=0, tensorboard_dir='log')
+    model = tflearn.DNN(net, checkpoint_path=model_name,
+                        max_checkpoints=1, tensorboard_verbose=0, tensorboard_dir='log')
 
     return model
 
 
-def sentnet_color_2d(width, height, frame_count, lr, output=9, model_name = 'sentnet_color.model'):
-    network = input_data(shape=[None, width, height, 3], name='input')
+def sentnet_color_2d(width, height, channels, lr, output=9, model_name = DEFAULT_MODEL_NAME):
+    network = input_data(shape=[None, width, height, channels], name='input')
     network = conv_2d(network, 96, 11, strides=4, activation='relu')
     network = max_pool_2d(network, 3, strides=2)
     network = local_response_normalization(network)
@@ -208,16 +219,16 @@ def sentnet_color_2d(width, height, frame_count, lr, output=9, model_name = 'sen
                          loss='categorical_crossentropy',
                          learning_rate=lr, name='targets')
 
-    model = tflearn.DNN(network,
-                        max_checkpoints=0, tensorboard_verbose=0, tensorboard_dir='log')
+    model = tflearn.DNN(network, checkpoint_path=model_name,
+                        max_checkpoints=1, tensorboard_verbose=0, tensorboard_dir='log')
 
     return model
 
 
 
 
-def inception_v3(width, height, frame_count, lr, output=9, model_name = 'sentnet_color.model'):
-    network = input_data(shape=[None, width, height,3], name='input')
+def inception_v3(width, height, channels, lr, output=9, model_name = DEFAULT_MODEL_NAME):
+    network = input_data(shape=[None, width, height, channels], name='input')
     conv1_7_7 = conv_2d(network, 64, 7, strides=2, activation='relu', name = 'conv1_7_7_s2')
     pool1_3_3 = max_pool_2d(conv1_7_7, 3,strides=2)
     pool1_3_3 = local_response_normalization(pool1_3_3)
@@ -338,22 +349,20 @@ def inception_v3(width, height, frame_count, lr, output=9, model_name = 'sentnet
                          loss='categorical_crossentropy',
                          learning_rate=lr, name='targets')
     
-    model = tflearn.DNN(network,
-                        max_checkpoints=0, tensorboard_verbose=0,tensorboard_dir='log')
+    model = tflearn.DNN(network, checkpoint_path=model_name,
+                        max_checkpoints=1, tensorboard_verbose=0,tensorboard_dir='log')
 
 
     return model
 
 
 
-def inception_v3_3d(width, height, frame_count, lr, output=9, model_name = 'sentnet_color.model'):
+def inception_v3_3d(width, height, lr, output=9, model_name = DEFAULT_MODEL_NAME):
     network = input_data(shape=[None, width, height,3, 1], name='input')
     conv1_7_7 = conv_3d(network, 64, 7, strides=2, activation='relu', name = 'conv1_7_7_s2')
     pool1_3_3 = max_pool_3d(conv1_7_7, 3,strides=2)
-    #pool1_3_3 = local_response_normalization(pool1_3_3)
     conv2_3_3_reduce = conv_3d(pool1_3_3, 64,1, activation='relu',name = 'conv2_3_3_reduce')
     conv2_3_3 = conv_3d(conv2_3_3_reduce, 192,3, activation='relu', name='conv2_3_3')
-    #conv2_3_3 = local_response_normalization(conv2_3_3)
     pool2_3_3 = max_pool_3d(conv2_3_3, kernel_size=3, strides=2, name='pool2_3_3_s2')
     inception_3a_1_1 = conv_3d(pool2_3_3, 64, 1, activation='relu', name='inception_3a_1_1')
     inception_3a_3_3_reduce = conv_3d(pool2_3_3, 96,1, activation='relu', name='inception_3a_3_3_reduce')
@@ -479,13 +488,12 @@ def inception_v3_3d(width, height, frame_count, lr, output=9, model_name = 'sent
 
 
 
-def sentnet_LSTM_gray(width, height, frame_count, lr, output=9):
+def sentnet_lstm_gray(width, height, lr, output=9):
     network = input_data(shape=[None, width, height], name='input')
-    #network = tflearn.input_data(shape=[None, 28, 28], name='input')
     network = tflearn.lstm(network, 128, return_seq=True)
     network = tflearn.lstm(network, 128)
-    network = tflearn.fully_connected(network, 9, activation='softmax')
-    network = tflearn.regression(network, optimizer='adam',
+    network = tflearn.fully_connected(network, output, activation='softmax')
+    network = tflearn.regression(network, optimizer='adam', learning_rate=lr,
     loss='categorical_crossentropy', name="output1")
 
     model = tflearn.DNN(network, checkpoint_path='model_lstm',
@@ -497,26 +505,22 @@ def sentnet_LSTM_gray(width, height, frame_count, lr, output=9):
 
 
 
-def sentnet_color(width, height, frame_count, lr, output=9, model_name = 'sentnet_color.model'):
+def sentnet_color(width, height, lr, output=9, model_name = DEFAULT_MODEL_NAME):
     network = input_data(shape=[None, width, height,3, 1], name='input')
     network = conv_3d(network, 96, 11, strides=4, activation='relu')
     network = max_pool_3d(network, 3, strides=2)
-    #network = local_response_normalization(network)
     network = conv_3d(network, 256, 5, activation='relu')
     network = max_pool_3d(network, 3, strides=2)
-    #network = local_response_normalization(network)
     network = conv_3d(network, 384, 3, activation='relu')
     network = conv_3d(network, 384, 3, activation='relu')
     network = conv_3d(network, 256, 3, activation='relu')
     network = max_pool_3d(network, 3, strides=2)
     network = conv_3d(network, 256, 5, activation='relu')
     network = max_pool_3d(network, 3, strides=2)
-    #network = local_response_normalization(network)
     network = conv_3d(network, 384, 3, activation='relu')
     network = conv_3d(network, 384, 3, activation='relu')
     network = conv_3d(network, 256, 3, activation='relu')
     network = max_pool_3d(network, 3, strides=2)
-    #network = local_response_normalization(network)
     network = fully_connected(network, 4096, activation='tanh')
     network = dropout(network, 0.5)
     network = fully_connected(network, 4096, activation='tanh')
@@ -542,22 +546,18 @@ def sentnet_frames(width, height, frame_count, lr, output=9):
     network = input_data(shape=[None, width, height,frame_count, 1], name='input')
     network = conv_3d(network, 96, 11, strides=4, activation='relu')
     network = max_pool_3d(network, 3, strides=2)
-    #network = local_response_normalization(network)
     network = conv_3d(network, 256, 5, activation='relu')
     network = max_pool_3d(network, 3, strides=2)
-    #network = local_response_normalization(network)
     network = conv_3d(network, 384, 3, activation='relu')
     network = conv_3d(network, 384, 3, activation='relu')
     network = conv_3d(network, 256, 3, activation='relu')
     network = max_pool_3d(network, 3, strides=2)
     network = conv_3d(network, 256, 5, activation='relu')
     network = max_pool_3d(network, 3, strides=2)
-    #network = local_response_normalization(network)
     network = conv_3d(network, 384, 3, activation='relu')
     network = conv_3d(network, 384, 3, activation='relu')
     network = conv_3d(network, 256, 3, activation='relu')
     network = max_pool_3d(network, 3, strides=2)
-    #network = local_response_normalization(network)
     network = fully_connected(network, 4096, activation='tanh')
     network = dropout(network, 0.5)
     network = fully_connected(network, 4096, activation='tanh')
@@ -571,36 +571,33 @@ def sentnet_frames(width, height, frame_count, lr, output=9):
                          loss='categorical_crossentropy',
                          learning_rate=lr, name='targets')
 
-    model = tflearn.DNN(network, checkpoint_path='model_alexnet',
+    model = tflearn.DNN(network, checkpoint_path=ALEXNET_CHECKPOINT,
                         max_checkpoints=1, tensorboard_verbose=0, tensorboard_dir='log')
 
     return model
 
 
 
-def sentnet2(width, height, frame_count, lr, output=9):
+def sentnet2(width, height, frame_count, lr, output=3):
     network = input_data(shape=[None, width, height, frame_count, 1], name='input')
     network = conv_3d(network, 96, 11, strides=4, activation='relu')
     network = max_pool_3d(network, 3, strides=2)
-    #network = local_response_normalization(network)
     network = conv_3d(network, 256, 5, activation='relu')
     network = max_pool_3d(network, 3, strides=2)
-    #network = local_response_normalization(network)
     network = conv_3d(network, 384, 3, activation='relu')
     network = conv_3d(network, 384, 3, activation='relu')
     network = conv_3d(network, 256, 3, activation='relu')
     network = max_pool_3d(network, 3, strides=2)
-    #network = local_response_normalization(network)
     network = fully_connected(network, 4096, activation='tanh')
     network = dropout(network, 0.5)
     network = fully_connected(network, 4096, activation='tanh')
     network = dropout(network, 0.5)
-    network = fully_connected(network, 3, activation='softmax')
+    network = fully_connected(network, output, activation='softmax')
     network = regression(network, optimizer='momentum',
                          loss='categorical_crossentropy',
                          learning_rate=lr, name='targets')
 
-    model = tflearn.DNN(network, checkpoint_path='model_alexnet',
+    model = tflearn.DNN(network, checkpoint_path=ALEXNET_CHECKPOINT,
                         max_checkpoints=1, tensorboard_verbose=0, tensorboard_dir='log')
 
     return model
@@ -610,22 +607,18 @@ def sentnet(width, height, frame_count, lr, output=9):
     network = input_data(shape=[None, width, height, frame_count, 1], name='input')
     network = conv_3d(network, 96, 11, strides=4, activation='relu')
     network = avg_pool_3d(network, 3, strides=2)
-    #network = local_response_normalization(network)
     network = conv_3d(network, 256, 5, activation='relu')
     network = avg_pool_3d(network, 3, strides=2)
-    #network = local_response_normalization(network)
     network = conv_3d(network, 384, 3, activation='relu')
     network = conv_3d(network, 384, 3, activation='relu')
     network = conv_3d(network, 256, 3, activation='relu')
     network = max_pool_3d(network, 3, strides=2)
     network = conv_3d(network, 256, 5, activation='relu')
     network = avg_pool_3d(network, 3, strides=2)
-    #network = local_response_normalization(network)
     network = conv_3d(network, 384, 3, activation='relu')
     network = conv_3d(network, 384, 3, activation='relu')
     network = conv_3d(network, 256, 3, activation='relu')
     network = avg_pool_3d(network, 3, strides=2)
-    #network = local_response_normalization(network)
     network = fully_connected(network, 4096, activation='tanh')
     network = dropout(network, 0.5)
     network = fully_connected(network, 4096, activation='tanh')
@@ -639,7 +632,7 @@ def sentnet(width, height, frame_count, lr, output=9):
                          loss='categorical_crossentropy',
                          learning_rate=lr, name='targets')
 
-    model = tflearn.DNN(network, checkpoint_path='model_alexnet',
+    model = tflearn.DNN(network, checkpoint_path=ALEXNET_CHECKPOINT,
                         max_checkpoints=1, tensorboard_verbose=0, tensorboard_dir='log')
 
     return model
@@ -679,7 +672,7 @@ def alexnet2(width, height, lr, output=3):
                          loss='categorical_crossentropy',
                          learning_rate=lr, name='targets')
 
-    model = tflearn.DNN(network, checkpoint_path='model_alexnet',
+    model = tflearn.DNN(network, checkpoint_path=ALEXNET_CHECKPOINT,
                         max_checkpoints=1, tensorboard_verbose=0, tensorboard_dir='log')
 
     return model
@@ -693,12 +686,10 @@ def sentnet_v0(width, height, frame_count, lr, output=9):
     network = conv_3d(network, 96, 11, strides=4, activation='relu')
     network = max_pool_3d(network, 3, strides=2)
     
-    #network = local_response_normalization(network)
     
     network = conv_3d(network, 256, 5, activation='relu')
     network = max_pool_3d(network, 3, strides=2)
 
-    #network = local_response_normalization(network)
     
     network = conv_3d(network, 384, 3, 3, activation='relu')
     network = conv_3d(network, 384, 3, 3, activation='relu')
@@ -706,7 +697,6 @@ def sentnet_v0(width, height, frame_count, lr, output=9):
 
     network = max_pool_3d(network, 3, strides=2)
 
-    #network = local_response_normalization(network)
     
     network = fully_connected(network, 4096, activation='tanh')
     network = dropout(network, 0.5)
@@ -717,7 +707,7 @@ def sentnet_v0(width, height, frame_count, lr, output=9):
                          loss='categorical_crossentropy',
                          learning_rate=lr, name='targets')
 
-    model = tflearn.DNN(network, checkpoint_path='model_alexnet',
+    model = tflearn.DNN(network, checkpoint_path=ALEXNET_CHECKPOINT,
                         max_checkpoints=1, tensorboard_verbose=0, tensorboard_dir='log')
 
     return model
@@ -746,7 +736,7 @@ def alexnet(width, height, lr, output=3):
                          loss='categorical_crossentropy',
                          learning_rate=lr, name='targets')
 
-    model = tflearn.DNN(network, checkpoint_path='model_alexnet',
+    model = tflearn.DNN(network, checkpoint_path=ALEXNET_CHECKPOINT,
                         max_checkpoints=1, tensorboard_verbose=0, tensorboard_dir='log')
 
     return model

@@ -2,7 +2,11 @@
 
 import cv2
 import numpy as np
-import win32gui, win32ui, win32con, win32api
+import win32api
+import win32con
+import win32gui
+import win32ui
+
 
 def grab_screen(region=None):
 
@@ -27,7 +31,7 @@ def grab_screen(region=None):
     memdc.BitBlt((0, 0), (width, height), srcdc, (left, top), win32con.SRCCOPY)
     
     signedIntsArray = bmp.GetBitmapBits(True)
-    img = np.fromstring(signedIntsArray, dtype='uint8')
+    img = np.frombuffer(signedIntsArray, dtype="uint8")
     img.shape = (height,width,4)
 
     srcdc.DeleteDC()

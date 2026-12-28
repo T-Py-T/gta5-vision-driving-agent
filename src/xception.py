@@ -1,13 +1,13 @@
+import contextlib
 import os
-import sys
-from keras.applications.xception import Xception
-from keras.models import Model
-from keras.layers import Dense, GlobalAveragePooling2D
 
-stderr = sys.stderr
-sys.stderr = open(os.devnull, 'w')
-import keras
-sys.stderr = stderr
+# Keras prints backend banners to stderr on import; silence them, and close the
+# devnull handle afterwards.
+with open(os.devnull, "w") as devnull, contextlib.redirect_stderr(devnull):
+    import keras
+    from keras.applications.xception import Xception
+    from keras.layers import Dense, GlobalAveragePooling2D
+    from keras.models import Model
 
 
 def get_model(session):
