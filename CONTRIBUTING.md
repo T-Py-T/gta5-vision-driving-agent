@@ -1,8 +1,5 @@
 # Contributing
 
-> Tip-cite bank: base main `9d13043` + this PR pending Steward; provenance only; never
-> `READY`.
-
 Thanks for helping improve this legacy Windows vision-driving experiment. Keep
 changes focused, reviewable, and honest about what the repository can support.
 
