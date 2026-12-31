@@ -2,9 +2,11 @@
 
 Intent sources: GitHub issue #59 (versioned evidence packet template with
 lightweight manifest validation and no fabricated scores), issue #58 (quickstart
-evidence map linked from the docs index), and issues #44 and #50 (support and
-discoverability follow-ups). The checks read static files only; they never run
-GTA V, capture the screen, or import TensorFlow.
+evidence map linked from the docs index), issues #44 and #50 (support and
+discoverability follow-ups), and PR #63 (contributor template cleanup keeping
+CONTRIBUTING links and a single README evidence-status anchor). The checks read
+static files only; they never run GTA V, capture the screen, or import
+TensorFlow.
 """
 
 from __future__ import annotations
@@ -283,6 +285,13 @@ REQUIRED_LINKS: dict[str, set[str]] = {
         "CONTRIBUTING.md",
         "GOVERNANCE.md",
     },
+    "CONTRIBUTING.md": {
+        "README.md",
+        "docs/QUICKSTART.md",
+        "results/evidence-template-v1/README.md",
+        "SECURITY.md",
+        "docs/windows-workflow.md",
+    },
     "results/evidence-template-v1/README.md": {
         "docs/windows-workflow.md",
         "docs/QUICKSTART.md",
@@ -309,3 +318,61 @@ def test_doc_links_resolve_and_reach_the_evidence_pages(doc_name: str) -> None:
         t.relative_to(ROOT).as_posix() for t in targets if t.is_relative_to(ROOT)
     }
     assert REQUIRED_LINKS[doc_name] - reached == set()
+
+
+_HTML_ANCHOR = re.compile(r'<a\s+id="([^"]+)"')
+_HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*$", re.MULTILINE)
+_REPO_BLOB_LINK = re.compile(
+    r"^https://github\.com/T-Py-T/gta5-vision-driving-agent/blob/main/([^#\s]+)(?:#([^\s]+))?$"
+)
+
+
+def _heading_slug(text: str) -> str:
+    cleaned = re.sub(r"[^\w\s-]", "", text.lower())
+    return re.sub(r"\s+", "-", cleaned.strip())
+
+
+def _document_anchors(doc: Path) -> set[str]:
+    text = doc.read_text(encoding="utf-8")
+    return set(_HTML_ANCHOR.findall(text)) | {
+        _heading_slug(heading) for heading in _HEADING.findall(text)
+    }
+
+
+def test_readme_defines_single_evidence_status_anchor() -> None:
+    anchors = _HTML_ANCHOR.findall((ROOT / "README.md").read_text(encoding="utf-8"))
+
+    assert anchors.count("evidence-status") == 1
+
+
+def test_pr_template_has_no_front_matter_and_repo_links_resolve() -> None:
+    template_path = ROOT / ".github" / "PULL_REQUEST_TEMPLATE.md"
+    content = template_path.read_text(encoding="utf-8")
+    lines = content.splitlines()
+
+    assert lines, "PULL_REQUEST_TEMPLATE.md must not be empty"
+    # GitHub renders YAML front matter literally in PR bodies instead of parsing it.
+    assert lines[0].strip() != "---"
+
+    links = LINK.findall(content)
+    assert links, "PULL_REQUEST_TEMPLATE.md must link to repository checklists"
+    relative_links = [
+        raw
+        for raw in links
+        if not re.match(r"^[a-z]+:", raw) and not raw.startswith("#")
+    ]
+    assert relative_links == [], (
+        f"PR template links must use repository blob URLs: {relative_links}"
+    )
+
+    for raw in links:
+        match = _REPO_BLOB_LINK.match(raw)
+        if match is None:
+            continue
+        target = ROOT / match.group(1)
+        assert target.exists(), f"PR template link target missing: {match.group(1)}"
+        fragment = match.group(2)
+        if fragment is not None:
+            assert fragment in _document_anchors(target), (
+                f"PR template anchor #{fragment} missing in {match.group(1)}"
+            )

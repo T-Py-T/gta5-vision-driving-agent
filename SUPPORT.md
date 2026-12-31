@@ -1,7 +1,5 @@
 # Support
 
-> Tip-cite: merge tip `a0992d5f` + PR #26. Steward resolves after merge; no `READY` claim.
-
 This document describes where to get help and what the repository supports. It
 is not a performance report or a readiness certification, and it sets no
 response-time commitment.
